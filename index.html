@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Conquer Ultimate Edition</title>
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+    <style>
+        :root { --gold: #ffd700; --green: #063d26; --card-w: 55px; --card-h: 85px; }
+        body { margin: 0; background: #000; font-family: 'Segoe UI', Arial, sans-serif; color: white; overflow: hidden; }
+        #game-board { width: 100vw; height: 100vh; background: radial-gradient(circle, #0a5c3a 0%, #041a10 100%); border: 8px solid #2c1b0e; position: relative; }
+
+        /* Wallet & Header */
+        #top-ui { position: absolute; top: 0; width: 100%; display: flex; justify-content: space-between; background: rgba(0,0,0,0.7); padding: 10px 15px; box-sizing: border-box; z-index: 1000; }
+        .stat-box { display: flex; flex-direction: column; font-weight: bold; font-size: 13px; }
+        #wallet-display { color: var(--gold); font-size: 16px; }
+
+        /* Matchmaking Lobby */
+        #lobby { position: fixed; inset: 0; background: rgba(0,0,0,0.95); z-index: 5000; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+        .loader { width: 50px; height: 50px; border: 5px solid #333; border-top-color: var(--gold); border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Players */
+        .player { position: absolute; text-align: center; width: 80px; transition: 0.3s; }
+        .avatar { width: 60px; height: 60px; border-radius: 50%; border: 3px solid #666; background: #222; margin: 0 auto; display: flex; align-items: center; justify-content: center; font-size: 26px; }
+        .active .avatar { border-color: #00ff00; box-shadow: 0 0 15px #00ff00; }
+        .p-name { color: var(--gold); font-size: 11px; margin-top: 5px; font-weight: bold; }
+
+        /* Positions */
+        .p1 { top: 60px; left: 15%; } .p2 { top: 60px; right: 15%; }
+        .p3 { top: 40%; left: 10px; } .p4 { top: 40%; right: 10px; }
+        .p-user { bottom: 160px; left: 50%; transform: translateX(-50%); }
+
+        /* Table */
+        #table-center { position: absolute; top: 45%; left: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 15px; }
+        .piles { display: flex; gap: 30px; }
+        .pile { width: var(--card-w); height: var(--card-h); border-radius: 8px; border: 2px solid #fff; background: white; color: black; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 14px; box-shadow: 0 5px 15px rgba(0,0,0,0.5); }
+        .deck-pile { background: linear-gradient(135deg, #b71c1c 0%, #7f0000 100%); color: white; cursor: pointer; }
+
+        /* Action Buttons (Fixed Positioning) */
+        #action-bar { position: absolute; bottom: 215px; width: 100%; display: flex; justify-content: center; gap: 8px; z-index: 100; }
+        .game-btn { background: rgba(0,0,0,0.85); border: 2px solid var(--gold); color: var(--gold); padding: 10px 14px; border-radius: 12px; font-weight: bold; font-size: 11px; cursor: pointer; }
+        .game-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        .withdraw-btn { background: #b71c1c; border: none; color: white; padding: 5px 10px; border-radius: 5px; font-size: 11px; margin-top: 5px; cursor: pointer; }
+
+        /* Hand Area */
+        #hand { position: fixed; bottom: 0; width: 100%; height: 145px; background: rgba(0,0,0,0.85); display: flex; align-items: flex-end; justify-content: center; padding-bottom: 15px; overflow-x: auto; }
+        .card { width: var(--card-w); height: var(--card-h); background: white; color: black; margin-left: -25px; border-radius: 6px; border: 1px solid #999; position: relative; box-shadow: -2px 0 8px rgba(0,0,0,0.3); transition: 0.2s; cursor: grab; }
+        .card:first-child { margin-left: 0; }
+        .red { color: #d32f2f; }
+        .c-val { position: absolute; top: 3px; left: 5px; font-weight: bold; font-size: 16px; }
+        .c-suit { position: absolute; bottom: 3px; right: 5px; font-size: 22px; }
+
+        /* Modals */
+        .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.95); z-index: 6000; padding: 30px 20px; text-align: center; }
+        input { width: 85%; padding: 12px; margin: 10px 0; border-radius: 8px; border: none; font-size: 16px; }
+        #win-msg { padding-top: 25%; }
+    </style>
+</head>
+<body>
+
+<div id="lobby">
+    <div class="loader"></div>
+    <h2 style="color:var(--gold); margin-top:20px;">ተጫዋቾችን በመፈለግ ላይ...</h2>
+    <div id="lobby-timer" style="font-size: 50px; font-weight: bold;">15</div>
+    <p>መወራረጃ 10 ብር | ሽልማት 40 ብር</p>
+</div>
+
+<div id="game-board">
+    <div id="top-ui">
+        <div class="stat-box"><span>⏱️ ተራ: <span id="turn-timer">30</span>ሰ</span></div>
+        <div class="stat-box" style="align-items: center;">
+            <span id="wallet-display">50.00 ETB</span>
+            <button class="withdraw-btn" onclick="openWithdraw()">ብር አውጣ</button>
+        </div>
+        <div class="stat-box"><span>🃏 ነጥብ: <span id="score-val">0</span></span></div>
+    </div>
+
+    <div id="p1" class="player p1"><div class="avatar">🧔</div><div class="p-name">ዮናስ</div></div>
+    <div id="p2" class="player p2"><div class="avatar">👩</div><div class="p-name">መሰረት</div></div>
+    <div id="p3" class="player p3"><div class="avatar">👨</div><div class="p-name">አበበ</div></div>
+    <div id="p4" class="player p4"><div class="avatar">👵</div><div class="p-name">አልማዝ</div></div>
+
+    <div id="table-center">
+        <div class="piles">
+            <div class="pile deck-pile" onclick="userDraw('deck')">ሳጥን</div>
+            <div id="discard-pile" class="pile" onclick="userDraw('discard')">መጣያ</div>
+        </div>
+    </div>
+
+    <div id="action-bar">
+        <button class="game-btn" onclick="userDraw('deck')">ካርታ ሳብ</button>
+        <button class="game-btn" onclick="userDraw('discard')">መሬት ላይ አንሳ</button>
+        <button id="conquer-btn" class="game-btn" style="background:#1b5e20;" onclick="tryConquer()" disabled>ኮንከር! (41+)</button>
+    </div>
+
+    <div class="player active p-user"><div class="avatar">🤵</div><div class="p-name">እርስዎ</div></div>
+    <div id="hand"></div>
+</div>
+
+<div id="withdraw-modal" class="modal">
+    <h2 style="color:var(--gold)">ብር ማውጫ (Withdraw)</h2>
+    <p>ያለዎት ባላንስ: <span id="modal-bal">0</span> ETB</p>
+    <input type="number" id="w-amt" placeholder="የሚወጣው ብር መጠን">
+    <input type="text" id="w-bank" placeholder="የባንክ ስም (ለምሳሌ፡ CBE)">
+    <input type="text" id="w-acc" placeholder="የአካውንት ቁጥር">
+    <br><br>
+    <button class="game-btn" style="width:85%; padding:15px;" onclick="submitWithdraw()">ጥያቄ ላክ</button>
+    <p style="color:#888; margin-top:15px;" onclick="closeWithdraw()">ተመለስ</p>
+</div>
+
+<div id="win-msg" class="modal">
+    <h1 style="color:var(--gold); font-size:45px;">ኮንከር! 🏆</h1>
+    <p style="font-size:22px;">40 ብር ወደ ዋሌትዎ ተጨምሯል!</p>
+    <button class="game-btn" style="padding:15px 40px; font-size:18px;" onclick="location.reload()">ቀጥል</button>
+</div>
+
+<script>
+    let wallet = 50.00, hand = [], deck = [], discard = [], turn = 0, hasDrawn = false, timeLeft = 30;
+    const suits = ['♥', '♦', '♣', '♠'], ranks = ['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+
+    // Matchmaking (15s)
+    let mTime = 15;
+    let mInt = setInterval(() => {
+        mTime--;
+        document.getElementById('lobby-timer').innerText = mTime;
+        if(mTime <= 0) { clearInterval(mInt); document.getElementById('lobby').style.display = 'none'; initGame(); }
+    }, 1000);
+
+    function initGame() {
+        for(let i=0; i<2; i++) suits.forEach(s => ranks.forEach(r => deck.push({r, s, c: (s=='♥'||s=='♦'?'red':'')})));
+        deck.sort(() => Math.random() - 0.5);
+        for(let i=0; i<14; i++) hand.push(deck.pop());
+        discard.push(deck.pop());
+        render();
+        startTimer();
+        new Sortable(document.getElementById('hand'), { animation: 150 });
+    }
+
+    function startTimer() {
+        clearInterval(window.tInt); timeLeft = 30;
+        window.tInt = setInterval(() => {
+            timeLeft--; document.getElementById('turn-timer').innerText = timeLeft;
+            if(timeLeft <= 0 && turn === 0) { if(!hasDrawn) userDraw('deck'); discardCard(0); }
+        }, 1000);
+    }
+
+    function render() {
+        document.getElementById('wallet-display').innerText = wallet.toFixed(2) + " ETB";
+        const handEl = document.getElementById('hand');
+        handEl.innerHTML = '';
+        let score = 0;
+        hand.forEach((c, i) => {
+            const div = document.createElement('div');
+            div.className = `card ${c.c}`;
+            div.innerHTML = `<div class="c-val">${c.r}</div><div class="c-suit">${c.s}</div>`;
+            div.onclick = () => discardCard(i);
+            handEl.appendChild(div);
+            score += (c.r==='A'?11:(['K','Q','J'].includes(c.r)?10:parseInt(c.r)||10));
+        });
+        document.getElementById('score-val').innerText = score;
+        const top = discard[discard.length-1];
+        document.getElementById('discard-pile').innerHTML = `${top.r}<br>${top.s}`;
+        document.getElementById('discard-pile').style.color = top.c ? '#d32f2f' : 'black';
+        document.getElementById('conquer-btn').disabled = score < 41;
+    }
+
+    function userDraw(type) { if(turn !== 0 || hasDrawn) return; hand.push(type === 'deck' ? deck.pop() : discard.pop()); hasDrawn = true; render(); }
+
+    function discardCard(idx) {
+        if(turn !== 0 || !hasDrawn) return;
+        discard.push(hand.splice(idx, 1)[0]);
+        hasDrawn = false; render();
+        if(hand.length === 0) showWin();
+        nextTurn();
+    }
+
+    function nextTurn() {
+        document.getElementById(`p${turn || 1}`).classList.remove('active');
+        turn = (turn + 1) % 5;
+        if(turn === 0) { document.querySelector('.p-user').classList.add('active'); startTimer(); }
+        else {
+            document.querySelector('.p-user').classList.remove('active');
+            document.getElementById(`p${turn}`).classList.add('active');
+            setTimeout(() => { discard.push(deck.pop()); render(); nextTurn(); }, 1500);
+        }
+    }
+
+    function tryConquer() {
+        let s = parseInt(document.getElementById('score-val').innerText);
+        if(s >= 41 && hand.length <= 1) showWin();
+        else alert("ኮንከር ለማለት 41 ነጥብ እና 1 ካርታ ለመጣል መቅረት አለበት!");
+    }
+
+    function showWin() { wallet += 40; render(); document.getElementById('win-msg').style.display = 'block'; }
+    function openWithdraw() { document.getElementById('modal-bal').innerText = wallet.toFixed(2); document.getElementById('withdraw-modal').style.display = 'block'; }
+    function closeWithdraw() { document.getElementById('withdraw-modal').style.display = 'none'; }
+    function submitWithdraw() {
+        let amt = parseFloat(document.getElementById('w-amt').value);
+        if(amt > wallet || !amt) { alert("በቂ ባላንስ የለዎትም!"); return; }
+        wallet -= amt; render();
+        alert(`ጥያቄዎ ተልኳል!\nመጠን: ${amt} ETB\nባንክ: ${document.getElementById('w-bank').value}\nአካውንት: ${document.getElementById('w-acc').value}`);
+        closeWithdraw();
+    }
+</script>
+</body>
+</html>
